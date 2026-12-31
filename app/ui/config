@@ -1,0 +1,15 @@
+{
+  ".url": {
+    "appmgmt.Application": {
+      "title": "应用管理",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/appmgmt",
+      "gatewaySocket": "app.sock",
+      "url": "/app/appmgmt",
+      "allUsers": false,
+      "control": { "accessPerm": "readonly" }
+    }
+  }
+}

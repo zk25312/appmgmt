@@ -1,0 +1,80 @@
+#!/bin/bash
+# 应用管理生命周期脚本：start / stop / status
+
+set -u
+
+APPDEST="${TRIM_APPDEST:-}"
+PKGVAR="${TRIM_PKGVAR:-/tmp}"
+SOCK="$APPDEST/app.sock"
+PIDFILE="$PKGVAR/app.pid"
+LOGFILE="$PKGVAR/app.log"
+
+log_msg() {
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "$LOGFILE" 2>/dev/null || true
+}
+
+check_process() { kill -0 "$1" 2>/dev/null; }
+
+status_app() {
+  if [ -f "$PIDFILE" ]; then
+    local pid
+    pid="$(head -n 1 "$PIDFILE" | tr -d '[:space:]')"
+    if [ -n "$pid" ] && check_process "$pid"; then return 0; fi
+    rm -f "$PIDFILE"
+  fi
+  return 1
+}
+
+start_app() {
+  if status_app; then return 0; fi
+  if [ ! -f "$APPDEST/backend/server.py" ]; then
+    echo "缺少 $APPDEST/backend/server.py" > "$TRIM_TEMP_LOGFILE" 2>/dev/null || true
+    return 1
+  fi
+  mkdir -p "$PKGVAR" 2>/dev/null || true
+  touch "$LOGFILE" 2>/dev/null || true
+  chmod 0644 "$LOGFILE" 2>/dev/null || true
+  rm -f "$SOCK"
+  cd "$APPDEST" || return 1
+  python3 "$APPDEST/backend/server.py" >> "$LOGFILE" 2>&1 &
+  local pid=$!
+  printf '%s' "$pid" > "$PIDFILE"
+  chmod 0644 "$PIDFILE" 2>/dev/null || true
+  local i=0
+  while [ "$i" -lt 30 ]; do
+    if ! check_process "$pid"; then
+      rm -f "$PIDFILE"
+      echo "启动失败，请查看 $LOGFILE" > "$TRIM_TEMP_LOGFILE" 2>/dev/null || true
+      return 1
+    fi
+    if [ -S "$SOCK" ]; then log_msg "Started pid=$pid"; return 0; fi
+    i=$((i + 1)); sleep 0.3
+  done
+  kill -TERM "$pid" 2>/dev/null || true
+  rm -f "$PIDFILE"
+  echo "启动超时，socket 未就绪" > "$TRIM_TEMP_LOGFILE" 2>/dev/null || true
+  return 1
+}
+
+stop_app() {
+  log_msg "Stopping..."
+  if [ -f "$PIDFILE" ]; then
+    local pid
+    pid="$(head -n 1 "$PIDFILE" | tr -d '[:space:]')"
+    if [ -n "${pid:-}" ] && check_process "$pid"; then
+      kill -TERM "$pid" 2>/dev/null || true
+      local i=0
+      while check_process "$pid" && [ "$i" -lt 10 ]; do i=$((i + 1)); sleep 0.5; done
+      if check_process "$pid"; then kill -KILL "$pid" 2>/dev/null || true; fi
+    fi
+  fi
+  rm -f "$PIDFILE" "$SOCK"
+  return 0
+}
+
+case "${1:-}" in
+  start) start_app ;;
+  stop) stop_app ;;
+  status) if status_app; then exit 0; fi; exit 3 ;;
+  *) exit 1 ;;
+esac

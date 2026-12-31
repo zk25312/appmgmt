@@ -1,0 +1,17 @@
+appname                    = appmgmt
+version                    = 1.0.0
+display_name               = 应用管理
+desc                       = 应用管理可自定义应用分类，一键批量打开/启用/停用/卸载。
+platform                   = all
+source                     = thirdparty
+maintainer                 = byzk
+distributor                = byzk
+desktop_uidir              = ui
+desktop_applaunchname      = appmgmt.Application
+ctl_stop                   = true
+checkport                  = false
+disable_authorization_path = true
+checksum                   = 19a6c6b011149f5e823a69ae61f8a2e6
+maintainer_url = https://github.com/zk25312/
+distributor_url = https://github.com/zk25312/
+os_min_version = 1.1.3100
